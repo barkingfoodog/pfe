@@ -124,10 +124,7 @@ when 'create'
                pg_catalog.pg_get_function_arguments(p.oid) as args,
                pg_get_function_identity_arguments(p.oid) as drop_args,
                pg_catalog.pg_get_function_result(p.oid) as return_type,
-               CASE
-                WHEN p.prosecdef THEN ''SECURITY DEFINER''
-                ELSE ''SECURITY INVOKER''
-               END as security_type'
+               prosecdef as security_type'
 
     schemas.each { |schema| Dir.mkdir(schema['schema_name'], 0755) }
 
@@ -135,7 +132,8 @@ when 'create'
       functions = @connection.exec("SELECT #{@select} FROM pg_catalog.pg_proc p LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace JOIN pg_catalog.pg_language l ON l.oid = p.prolang WHERE  n.nspname ='#{schema['schema_name']}';")
       functions.each do |function|
         file_type = function['lang']
-        post_text = "$BODY$\nLANGUAGE '#{file_type}' #{volatile_type(function['volatile'])}\n#{function['security_type']}\nCOST #{function['cost']};"
+        security_type = function['security_type'] ? 'SECURITY DEFINER' : 'SECURITY INVOKER'
+        post_text = "$BODY$\nLANGUAGE '#{file_type}' #{volatile_type(function['volatile'])}\n#{security_type}\nCOST #{function['cost']};"
         Dir.chdir(@function_directory + '/' + function['schema'])
         header = "-- DROP FUNCTION IF EXISTS  #{function['schema']}.#{function['name']}(#{function['drop_args']}) CASCADE;\n\n"
 
